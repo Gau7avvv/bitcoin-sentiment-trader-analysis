@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fear Moves Volume. Greed Moves the Needle. — Sentiment × Trader Performance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+:root{
+  --bg-void:#0A0E14;
+  --bg-panel:#10151F;
+  --bg-panel-2:#161D2C;
+  --line: rgba(233,236,242,0.09);
+  --line-strong: rgba(233,236,242,0.16);
+  --text-primary:#E9ECF2;
+  --text-dim:#818BA0;
+  --text-dimmer:#565F73;
+  --amber:#F2B84B;
+  --amber-dim: rgba(242,184,75,0.35);
+  --xf:#8B2635;
+  --fear:#E0525B;
+  --neutral:#8A93A6;
+  --greed:#2BC99A;
+  --xg:#0F8F63;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg-void);
+  color:var(--text-primary);
+  font-family:'Inter', sans-serif;
+  line-height:1.6;
+  overflow-x:hidden;
+}
+::selection{ background:var(--amber); color:#0A0E14; }
+h1,h2,h3{ font-family:'Space Grotesk', sans-serif; letter-spacing:-0.01em; }
+.mono{ font-family:'IBM Plex Mono', monospace; }
+
+/* ---------- Ticker ---------- */
+.ticker-wrap{
+  position:sticky; top:0; z-index:100;
+  background:#070A10;
+  border-bottom:1px solid var(--line);
+  overflow:hidden;
+  white-space:nowrap;
+  height:38px;
+  display:flex;
+  align-items:center;
+}
+.ticker-track{
+  display:inline-flex;
+  animation: scroll-ticker 42s linear infinite;
+  will-change: transform;
+}
+.ticker-track span{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12.5px;
+  color:var(--text-dim);
+  padding:0 28px;
+  border-right:1px solid var(--line);
+  letter-spacing:0.02em;
+}
+.ticker-track span b{ color:var(--amber); font-weight:600; }
+.ticker-track span.up{ color:var(--greed); }
+.ticker-track span.down{ color:var(--fear); }
+@keyframes scroll-ticker{
+  from{ transform:translateX(0); }
+  to{ transform:translateX(-50%); }
+}
+
+/* ---------- Layout helpers ---------- */
+.wrap{ max-width:1180px; margin:0 auto; padding:0 32px; }
+section{ position:relative; padding:110px 0; }
+.eyebrow{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--amber);
+  display:flex; align-items:center; gap:10px;
+  margin-bottom:18px;
+}
+.eyebrow::before{ content:''; width:22px; height:1px; background:var(--amber); display:inline-block; }
+
+/* ---------- Hero ---------- */
+.hero{
+  position:relative;
+  min-height:100vh;
+  display:flex; flex-direction:column; justify-content:center;
+  padding-top:90px;
+  padding-bottom:40px;
+  border-bottom:1px solid var(--line);
+  overflow:hidden;
+}
+#hero-canvas{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  z-index:1;
+}
+.hero-grid-overlay{
+  position:absolute; inset:0;
+  background-image:
+    linear-gradient(rgba(233,236,242,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(233,236,242,0.035) 1px, transparent 1px);
+  background-size:48px 48px;
+  z-index:0;
+  mask-image: radial-gradient(ellipse at center, black 10%, transparent 70%);
+}
+.hero-content{
+  position:relative; z-index:2;
+  pointer-events:none;
+}
+.hero-content .wrap{ pointer-events:none; }
+.hero h1{
+  font-size:clamp(38px, 6vw, 74px);
+  font-weight:700;
+  line-height:1.04;
+  max-width:920px;
+  color:#F4F6FA;
+}
+.hero h1 em{
+  font-style:normal;
+  background:linear-gradient(90deg, var(--fear), var(--amber) 55%, var(--greed));
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+.hero p.sub{
+  margin-top:26px;
+  max-width:600px;
+  font-size:17px;
+  color:var(--text-dim);
+}
+.hero-stats{
+  margin-top:56px;
+  display:flex;
+  gap:0;
+  flex-wrap:wrap;
+  border-top:1px solid var(--line);
+  padding-top:0;
+}
+.hero-stats .stat{
+  padding:22px 34px 0 0;
+  margin-right:34px;
+  min-width:140px;
+}
+.hero-stats .stat .num{
+  font-family:'Space Grotesk', sans-serif;
+  font-size:30px;
+  font-weight:700;
+  color:var(--text-primary);
+}
+.hero-stats .stat .lbl{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11.5px;
+  color:var(--text-dimmer);
+  text-transform:uppercase;
+  letter-spacing:0.06em;
+  margin-top:4px;
+}
+.scroll-cue{
+  position:absolute; bottom:28px; left:32px; z-index:2;
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11px; color:var(--text-dimmer);
+  display:flex; align-items:center; gap:10px;
+  letter-spacing:0.08em;
+}
+.scroll-cue .line{ width:1px; height:34px; background:linear-gradient(var(--amber), transparent); animation:pulse-line 2s ease-in-out infinite; }
+@keyframes pulse-line{ 0%,100%{opacity:.3} 50%{opacity:1} }
+.drag-hint{
+  position:absolute; top:28px; right:32px; z-index:2;
+  font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-dimmer);
+  letter-spacing:0.06em;
+  border:1px solid var(--line); padding:8px 14px; border-radius:100px;
+  display:flex; align-items:center; gap:8px;
+}
+.drag-hint::before{ content:'◈'; color:var(--amber); }
+
+/* ---------- Spectrum bar (signature motif) ---------- */
+.spectrum{
+  display:flex; height:10px; border-radius:3px; overflow:hidden;
+  margin:14px 0 10px 0;
+  border:1px solid var(--line-strong);
+}
+.spectrum .seg{ height:100%; }
+.spectrum-labels{
+  display:flex; justify-content:space-between;
+  font-family:'IBM Plex Mono', monospace;
+  font-size:10.5px; color:var(--text-dimmer); letter-spacing:0.04em;
+}
+
+/* ---------- Methodology strip ---------- */
+.method-strip{ padding:64px 0; border-bottom:1px solid var(--line); }
+.method-grid{
+  display:grid;
+  grid-template-columns:repeat(4, 1fr);
+  gap:0;
+}
+.method-grid .cell{
+  padding:0 28px;
+  border-left:1px solid var(--line);
+}
+.method-grid .cell:first-child{ border-left:none; padding-left:0; }
+.method-grid .cell .k{
+  font-family:'Space Grotesk', sans-serif; font-weight:700;
+  font-size:28px; color:var(--text-primary);
+}
+.method-grid .cell .d{
+  font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--text-dimmer);
+  margin-top:6px; text-transform:uppercase; letter-spacing:0.05em;
+}
+.method-note{
+  margin-top:36px; max-width:760px; color:var(--text-dim); font-size:15px;
+}
+.method-note b{ color:var(--text-primary); font-weight:600; }
+
+/* ---------- Regime cards ---------- */
+.regime-title{ font-size:clamp(26px,3.4vw,38px); font-weight:700; max-width:640px; }
+.regime-sub{ color:var(--text-dim); max-width:600px; margin-top:14px; font-size:15.5px; }
+.regime-grid{
+  display:grid; grid-template-columns:repeat(5,1fr); gap:14px;
+  margin-top:48px;
+}
+.regime-card{
+  background:var(--bg-panel);
+  border:1px solid var(--line);
+  border-top:3px solid var(--card-color, var(--amber));
+  border-radius:6px;
+  padding:20px 16px;
+  transition:transform .25s ease, border-color .25s ease, background .25s ease;
+}
+.regime-card:hover{
+  transform:translateY(-6px);
+  background:var(--bg-panel-2);
+  border-color:var(--line-strong);
+}
+.regime-card .code{
+  font-family:'IBM Plex Mono', monospace; font-size:11px;
+  color:var(--card-color); letter-spacing:0.08em; text-transform:uppercase;
+}
+.regime-card .name{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:16px; margin-top:8px; }
+.regime-card .metric{ margin-top:18px; }
+.regime-card .metric .v{ font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:700; }
+.regime-card .metric .l{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--text-dimmer); text-transform:uppercase; letter-spacing:0.04em; margin-top:2px;}
+.regime-card .metric + .metric{ margin-top:12px; }
+
+/* ---------- Findings ---------- */
+.finding{
+  display:grid; grid-template-columns:0.9fr 1.1fr; gap:64px;
+  padding:72px 0;
+  border-top:1px solid var(--line);
+  align-items:center;
+}
+.finding:nth-child(even){ grid-template-columns:1.1fr 0.9fr; }
+.finding:nth-child(even) .finding-text{ order:2; }
+.finding:nth-child(even) .finding-chart{ order:1; }
+.finding-code{
+  font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--amber);
+  letter-spacing:0.08em;
+}
+.finding h3{ font-size:clamp(22px,2.6vw,30px); margin-top:12px; max-width:480px; line-height:1.2; }
+.finding p{ color:var(--text-dim); margin-top:18px; font-size:15.5px; max-width:480px; }
+.finding .callout{
+  margin-top:22px; padding:14px 18px; border-left:2px solid var(--amber);
+  background:rgba(242,184,75,0.06);
+  font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--text-primary);
+  max-width:480px;
+}
+.chart-panel{
+  background:var(--bg-panel); border:1px solid var(--line); border-radius:8px;
+  padding:24px; position:relative;
+}
+.chart-panel .panel-label{
+  font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--text-dimmer);
+  text-transform:uppercase; letter-spacing:0.06em; margin-bottom:14px;
+  display:flex; justify-content:space-between;
+}
+.chart-panel canvas{ max-height:280px; }
+
+/* boxplot custom viz */
+.box-row{ display:flex; align-items:center; gap:14px; margin-bottom:16px; }
+.box-row:last-child{ margin-bottom:0; }
+.box-row .box-label{
+  width:96px; flex-shrink:0;
+  font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-dim);
+}
+.box-track{ position:relative; flex:1; height:22px; }
+.box-track .axis-line{ position:absolute; top:50%; left:0; right:0; height:1px; background:var(--line); }
+.box-track .whisker{ position:absolute; top:50%; height:1px; background:var(--line-strong); transform:translateY(-50%); }
+.box-track .box{ position:absolute; top:3px; height:16px; border-radius:2px; opacity:0.85; }
+.box-track .median{ position:absolute; top:1px; width:2px; height:20px; background:var(--amber); }
+.box-track .zero{ position:absolute; top:-4px; width:1px; height:30px; background:var(--text-dimmer); opacity:0.5; }
+
+/* ---------- Strategy ---------- */
+.strategy-grid{
+  display:grid; grid-template-columns:repeat(2, 1fr); gap:16px; margin-top:48px;
+}
+.strategy-card{
+  background:var(--bg-panel); border:1px solid var(--line); border-radius:6px; padding:26px;
+}
+.strategy-card .idx{ font-family:'IBM Plex Mono', monospace; color:var(--amber); font-size:12px; }
+.strategy-card h4{ font-family:'Space Grotesk',sans-serif; font-size:17px; margin-top:10px; font-weight:600; }
+.strategy-card p{ color:var(--text-dim); font-size:14.5px; margin-top:10px; }
+
+/* ---------- Limitations ---------- */
+.limitations{ border-top:1px solid var(--line); }
+.lim-list{ margin-top:32px; max-width:760px; }
+.lim-list li{ list-style:none; color:var(--text-dimmer); font-size:14px; padding:10px 0; border-bottom:1px solid var(--line); display:flex; gap:14px; }
+.lim-list li::before{ content:'—'; color:var(--text-dimmer); }
+
+/* ---------- Footer ---------- */
+footer{ border-top:1px solid var(--line); padding:56px 0 70px; }
+footer .foot-row{ display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:24px; }
+footer .foot-title{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:18px; }
+footer .foot-note{ color:var(--text-dimmer); font-size:13px; margin-top:8px; max-width:460px; }
+footer .foot-meta{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--text-dimmer); text-align:right; }
+footer .foot-meta div{ margin-bottom:4px; }
+
+/* reveal-on-scroll */
+.reveal{ opacity:0; transform:translateY(24px); transition:opacity .7s ease, transform .7s ease; }
+.reveal.in{ opacity:1; transform:translateY(0); }
+
+/* responsive */
+@media (max-width:980px){
+  .method-grid{ grid-template-columns:repeat(2,1fr); gap:24px; }
+  .method-grid .cell{ border-left:none; padding-left:0; }
+  .regime-grid{ grid-template-columns:repeat(2,1fr); }
+  .finding, .finding:nth-child(even){ grid-template-columns:1fr; gap:28px; }
+  .finding:nth-child(even) .finding-text, .finding:nth-child(even) .finding-chart{ order:0; }
+  .strategy-grid{ grid-template-columns:1fr; }
+  .drag-hint{ display:none; }
+}
+@media (prefers-reduced-motion: reduce){
+  .ticker-track{ animation:none; }
+  .reveal{ transition:none; opacity:1; transform:none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ TICKER ============ -->
+<div class="ticker-wrap">
+  <div class="ticker-track mono" id="ticker-track"></div>
+</div>
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="hero-grid-overlay"></div>
+  <canvas id="hero-canvas"></canvas>
+  <div class="drag-hint">DRAG TO ORBIT</div>
+  <div class="hero-content">
+    <div class="wrap">
+      <div class="eyebrow">SENTIMENT STUDY · HYPERLIQUID × BTC FEAR &amp; GREED INDEX</div>
+      <h1>Fear moves the<br>volume. <em>Greed moves<br>the needle.</em></h1>
+      <p class="sub">211,224 trade executions across 32 Hyperliquid accounts, cross-referenced against two years of Bitcoin's Fear &amp; Greed Index — to see whether market mood leaves a measurable signature on trader performance.</p>
+      <div class="hero-stats">
+        <div class="stat"><div class="num">4.68%</div><div class="lbl">Return on volume, Extreme Greed</div></div>
+        <div class="stat"><div class="num">89.2%</div><div class="lbl">Win rate, Extreme Greed</div></div>
+        <div class="stat"><div class="num">p = 0.0002</div><div class="lbl">Kruskal–Wallis significance</div></div>
+        <div class="stat"><div class="num">479 / 480</div><div class="lbl">Trading days matched to sentiment</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="scroll-cue"><div class="line"></div>SCROLL</div>
+</section>
+
+<!-- ============ METHODOLOGY ============ -->
+<section class="method-strip">
+  <div class="wrap">
+    <div class="eyebrow reveal">METHOD</div>
+    <div class="method-grid">
+      <div class="cell reveal"><div class="k">211,224</div><div class="d">Trade executions</div></div>
+      <div class="cell reveal"><div class="k">32</div><div class="d">Accounts · 246 symbols</div></div>
+      <div class="cell reveal"><div class="k">104,408</div><div class="d">PnL-realizing closes</div></div>
+      <div class="cell reveal"><div class="k">May '23 – May '25</div><div class="d">Sample window</div></div>
+    </div>
+    <p class="method-note reveal">Every execution was joined to the Fear &amp; Greed classification live on its trade date. <b>479 of 480</b> unique trading days matched a sentiment label — a 99.9% coverage rate. Performance metrics use only trades that realize a non-zero Closed PnL, since position-opening trades carry no PnL by definition.</p>
+  </div>
+</section>
+
+<!-- ============ REGIME SPECTRUM ============ -->
+<section id="regimes">
+  <div class="wrap">
+    <div class="eyebrow reveal">THE FIVE REGIMES</div>
+    <h2 class="regime-title reveal">Same market. Five moods. Five very different books.</h2>
+    <p class="regime-sub reveal">Each Fear &amp; Greed classification produced a distinct trading fingerprint — in size, direction, and return.</p>
+
+    <div class="spectrum reveal" id="spectrum-hero" style="margin-top:44px;"></div>
+    <div class="spectrum-labels reveal">
+      <span>EXTREME FEAR</span><span>FEAR</span><span>NEUTRAL</span><span>GREED</span><span>EXTREME GREED</span>
+    </div>
+
+    <div class="regime-grid" id="regime-grid"></div>
+  </div>
+</section>
+
+<!-- ============ FINDINGS ============ -->
+<section id="findings" style="padding-top:40px;">
+  <div class="wrap">
+    <div class="eyebrow reveal">KEY FINDINGS</div>
+    <h2 class="regime-title reveal">What the ledger says the mood indicator doesn't.</h2>
+
+    <div class="finding reveal">
+      <div class="finding-text">
+        <div class="finding-code">FINDING / 01</div>
+        <h3>Extreme Greed is where traders get efficient — not where they get reckless.</h3>
+        <p>Extreme Greed delivers the highest win rate (89.2%), the highest average PnL per trade ($130.21), and a return on notional 3–4× every other regime — while using the <em>smallest</em> average trade size of any regime ($2,780). Fewer, smaller, sharper bets.</p>
+        <div class="callout">4.68% of every dollar traded came back as profit during Extreme Greed — vs. 1.28–1.57% elsewhere.</div>
+      </div>
+      <div class="finding-chart chart-panel">
+        <div class="panel-label"><span>RETURN ON VOLUME</span><span>PNL % OF SIZE TRADED</span></div>
+        <canvas id="chart-efficiency"></canvas>
+      </div>
+    </div>
+
+    <div class="finding reveal">
+      <div class="finding-text">
+        <div class="finding-code">FINDING / 02</div>
+        <h3>Fear is where the dollars actually come from.</h3>
+        <p>Fear alone produced $3.36M in realized PnL — about 39% of total profit across the whole sample — on the back of the largest average trade size ($8,041) and the most trading days of any non-Greed regime. Fear isn't the sharpest edge; it's the busiest desk.</p>
+      </div>
+      <div class="finding-chart chart-panel">
+        <div class="panel-label"><span>WIN RATE &amp; AVG PNL / TRADE</span><span>BY REGIME</span></div>
+        <canvas id="chart-winrate"></canvas>
+      </div>
+    </div>
+
+    <div class="finding reveal">
+      <div class="finding-text">
+        <div class="finding-code">FINDING / 03</div>
+        <h3>Positioning flips direction with the crowd's mood — and it pays to.</h3>
+        <p>In Fear and Extreme Fear, new positions run long roughly 2:1 (68.8% long in Extreme Fear). That flips in Greed and Extreme Greed, where opening <em>short</em> becomes the majority (57.7% and 54.9%). This trader population tends to buy fear and fade euphoria — a contrarian tilt that coincides with its best-performing regime.</p>
+      </div>
+      <div class="finding-chart chart-panel">
+        <div class="panel-label"><span>OPEN LONG VS. OPEN SHORT</span><span>% OF POSITION OPENS</span></div>
+        <canvas id="chart-longshort"></canvas>
+      </div>
+    </div>
+
+    <div class="finding reveal">
+      <div class="finding-text">
+        <div class="finding-code">FINDING / 04</div>
+        <h3>Extreme Fear doesn't reward the brave — it's just average, on thin data.</h3>
+        <p>Extreme Fear posts the lowest total PnL ($739K) and a tied-lowest win rate (76.2%). It's also the rarest regime by far — just 14 trading days in the sample — so this result deserves a wide error bar rather than a strong strategic conclusion.</p>
+      </div>
+      <div class="finding-chart chart-panel">
+        <div class="panel-label"><span>DAILY AGGREGATE PNL SPREAD</span><span>USD, OUTLIERS EXCLUDED</span></div>
+        <div id="chart-boxplot"></div>
+      </div>
+    </div>
+
+    <div class="finding reveal">
+      <div class="finding-text">
+        <div class="finding-code">FINDING / 05</div>
+        <h3>Two-thirds of the book belongs to five accounts.</h3>
+        <p>The top 5 of 32 accounts account for 67.3% of all traded volume — so aggregate numbers reflect a handful of large books more than a broad population. Per-account averages (accounts with 5+ trades in a regime) preserve the same ranking, though: Extreme Greed still leads at $509/trade average.</p>
+      </div>
+      <div class="finding-chart chart-panel">
+        <div class="panel-label"><span>MONTHLY PNL vs. SENTIMENT SCORE</span><span>MAY 2023 – MAY 2025</span></div>
+        <canvas id="chart-timeseries"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STRATEGY ============ -->
+<section id="strategy" style="border-top:1px solid var(--line);">
+  <div class="wrap">
+    <div class="eyebrow reveal">STRATEGIC IMPLICATIONS</div>
+    <h2 class="regime-title reveal">Five ways this shows up in a playbook.</h2>
+    <div class="strategy-grid">
+      <div class="strategy-card reveal">
+        <div class="idx">01 / SIZING</div>
+        <h4>Scale size down in Extreme Greed, not up.</h4>
+        <p>The data rewards selectivity over volume once the market turns euphoric — smaller, higher-conviction size outperformed in this sample.</p>
+      </div>
+      <div class="strategy-card reveal">
+        <div class="idx">02 / BIAS</div>
+        <h4>The contrarian tilt has earned its keep.</h4>
+        <p>Buying into Fear and fading Greed lines up with this population's best regime. Worth testing as a rule-based sentiment overlay.</p>
+      </div>
+      <div class="strategy-card reveal">
+        <div class="idx">03 / DEPLOYMENT</div>
+        <h4>Treat Fear as a liquidity opportunity, not an alpha one.</h4>
+        <p>Fear's edge is activity, not efficiency — better suited to capital deployment strategies than pure edge-seeking ones.</p>
+      </div>
+      <div class="strategy-card reveal">
+        <div class="idx">04 / CAUTION</div>
+        <h4>Don't over-fit to Extreme Fear.</h4>
+        <p>14 observed days is a thin sample. Any strategy tuned specifically to this regime risks fitting noise, not signal.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LIMITATIONS ============ -->
+<section class="limitations">
+  <div class="wrap">
+    <div class="eyebrow reveal">LIMITATIONS</div>
+    <h2 class="regime-title reveal" style="font-size:clamp(22px,2.6vw,30px);">Where to hold these conclusions loosely.</h2>
+    <ul class="lim-list">
+      <li class="reveal">32 accounts only — not necessarily representative of the broader Hyperliquid trader base.</li>
+      <li class="reveal">Closed PnL reflects realized profit at close; unrealized PnL on open positions isn't captured here.</li>
+      <li class="reveal">Sentiment is a whole-market daily signal, not personalized to the specific asset each account traded.</li>
+      <li class="reveal">Correlation, not causation — behavior and sentiment may share a common driver (e.g. a large price move) rather than one causing the other.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer>
+  <div class="wrap">
+    <div class="foot-row">
+      <div>
+        <div class="foot-title">Trader Performance × Market Sentiment</div>
+        <div class="foot-note">Built from Hyperliquid historical trade data and the Bitcoin Fear &amp; Greed Index. Methodology, code, and full write-up available on request.</div>
+      </div>
+      <div class="foot-meta">
+        <div>DATA: HYPERLIQUID · ALTERNATIVE.ME F&amp;G INDEX</div>
+        <div>SAMPLE: MAY 2023 – MAY 2025</div>
+        <div>TEST: KRUSKAL–WALLIS, p = 0.0002</div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ================= DATA ================= */
+const REGIMES = [
+  { name:"Extreme Fear", code:"XF", color:"#8B2635", trades:10406, totalPnl:739110, avgPnl:71.03, winRate:76.2, avgSize:5468, efficiency:1.30, openLong:68.8, openShort:31.2, days:14 },
+  { name:"Fear", code:"F", color:"#E0525B", trades:29808, totalPnl:3357155, avgPnl:112.63, winRate:87.3, avgSize:8041, efficiency:1.40, openLong:62.1, openShort:37.9, days:91 },
+  { name:"Neutral", code:"N", color:"#8A93A6", trades:18159, totalPnl:1292921, avgPnl:71.20, winRate:82.4, avgSize:5556, efficiency:1.28, openLong:61.7, openShort:38.3, days:67 },
+  { name:"Greed", code:"G", color:"#2BC99A", trades:25176, totalPnl:2150129, avgPnl:85.40, winRate:76.9, avgSize:5439, efficiency:1.57, openLong:42.3, openShort:57.7, days:193 },
+  { name:"Extreme Greed", code:"XG", color:"#0F8F63", trades:20853, totalPnl:2715171, avgPnl:130.21, winRate:89.2, avgSize:2780, efficiency:4.68, openLong:45.1, openShort:54.9, days:114 },
+];
+
+const MONTHLY = [{"m": "2023-05", "p": 0.0, "v": 63.0}, {"m": "2023-12", "p": 2016.01, "v": 70.9}, {"m": "2024-01", "p": -13085.94, "v": 62.0}, {"m": "2024-02", "p": 49862.67, "v": 71.0}, {"m": "2024-03", "p": 124982.73, "v": 80.0}, {"m": "2024-04", "p": 8038.59, "v": 72.4}, {"m": "2024-05", "p": 29331.04, "v": 67.4}, {"m": "2024-06", "p": 102983.99, "v": 64.1}, {"m": "2024-07", "p": 138562.4, "v": 52.4}, {"m": "2024-08", "p": -106817.23, "v": 35.0}, {"m": "2024-09", "p": 48235.75, "v": 43.5}, {"m": "2024-10", "p": 43791.93, "v": 59.3}, {"m": "2024-11", "p": 133430.03, "v": 80.0}, {"m": "2024-12", "p": 3005071.1, "v": 76.3}, {"m": "2025-01", "p": 767745.88, "v": 71.7}, {"m": "2025-02", "p": 2396979.03, "v": 45.9}, {"m": "2025-03", "p": 2153250.96, "v": 32.5}, {"m": "2025-04", "p": 1315571.18, "v": 40.6}, {"m": "2025-05", "p": 54536.83, "v": 53.0}];
+
+const BOXSTATS = {"Extreme Fear": {"min": -76881.0, "q1": -839.0, "median": 22562.0, "q3": 58202.0, "max": 63229.0}, "Fear": {"min": -25516.0, "q1": 402.0, "median": 6951.0, "q3": 40794.0, "max": 72358.0}, "Neutral": {"min": -10117.0, "q1": 209.0, "median": 5306.0, "q3": 34985.0, "max": 78695.0}, "Greed": {"min": -4126.0, "q1": 155.0, "median": 917.0, "q3": 4088.0, "max": 9655.0}, "Extreme Greed": {"min": -18105.0, "q1": 884.0, "median": 3541.0, "q3": 14254.0, "max": 31936.0}};
+
+const FONT = "'IBM Plex Mono', monospace";
+Chart.defaults.font.family = FONT;
+Chart.defaults.color = "#7C879B";
+Chart.defaults.font.size = 11;
+
+/* ================= TICKER ================= */
+(function buildTicker(){
+  const items = [
+    ['XF', '71.03 AVG PNL', 'down'], ['F', '112.63 AVG PNL', 'up'], ['N', '71.20 AVG PNL', ''],
+    ['G', '85.40 AVG PNL', 'up'], ['XG', '130.21 AVG PNL', 'up'],
+    ['WIN RATE XG', '89.2%', 'up'], ['WIN RATE XF', '76.2%', 'down'],
+    ['RETURN/VOL XG', '4.68%', 'up'], ['RETURN/VOL N', '1.28%', ''],
+    ['TOTAL PNL FEAR', '$3.36M', 'up'], ['ACCOUNTS', '32', ''],
+    ['TRADES', '211,224', ''], ['KRUSKAL–WALLIS p', '0.0002', ''],
+    ['TOP-5 VOL SHARE', '67.3%', 'down'],
+  ];
+  const track = document.getElementById('ticker-track');
+  let html = '';
+  for(let rep=0; rep<2; rep++){
+    items.forEach(([label, val, cls]) => {
+      html += `<span class="${cls}">${label} <b>${val}</b></span>`;
+    });
+  }
+  track.innerHTML = html;
+})();
+
+/* ================= REGIME SPECTRUM + CARDS ================= */
+(function buildRegimes(){
+  const spectrum = document.getElementById('spectrum-hero');
+  REGIMES.forEach(r => {
+    const seg = document.createElement('div');
+    seg.className = 'seg';
+    seg.style.background = r.color;
+    seg.style.width = (r.days / REGIMES.reduce((a,b)=>a+b.days,0) * 100) + '%';
+    spectrum.appendChild(seg);
+  });
+
+  const grid = document.getElementById('regime-grid');
+  REGIMES.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'regime-card reveal';
+    card.style.setProperty('--card-color', r.color);
+    card.innerHTML = `
+      <div class="code">${r.code} · ${r.days} DAYS</div>
+      <div class="name">${r.name}</div>
+      <div class="metric"><div class="v">${r.winRate}%</div><div class="l">Win rate</div></div>
+      <div class="metric"><div class="v">$${r.avgPnl.toFixed(2)}</div><div class="l">Avg PnL / trade</div></div>
+      <div class="metric"><div class="v">${r.efficiency.toFixed(2)}%</div><div class="l">Return on volume</div></div>
+    `;
+    grid.appendChild(card);
+  });
+})();
+
+/* ================= CHART: EFFICIENCY ================= */
+new Chart(document.getElementById('chart-efficiency'), {
+  type:'bar',
+  data:{
+    labels: REGIMES.map(r=>r.code),
+    datasets:[{ data: REGIMES.map(r=>r.efficiency), backgroundColor: REGIMES.map(r=>r.color), borderRadius:4, maxBarThickness:46 }]
+  },
+  options:{
+    plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c => c.raw+'% return on volume', title: c => REGIMES[c[0].dataIndex].name } } },
+    scales:{
+      y:{ grid:{color:'rgba(255,255,255,0.06)'}, ticks:{ callback: v => v+'%' } },
+      x:{ grid:{display:false} }
+    }
+  }
+});
+
+/* ================= CHART: WIN RATE + AVG PNL ================= */
+new Chart(document.getElementById('chart-winrate'), {
+  data:{
+    labels: REGIMES.map(r=>r.code),
+    datasets:[
+      { type:'bar', label:'Win rate %', data: REGIMES.map(r=>r.winRate), backgroundColor: REGIMES.map(r=>r.color+'CC'), borderRadius:4, order:2, yAxisID:'y' },
+      { type:'line', label:'Avg PnL / trade', data: REGIMES.map(r=>r.avgPnl), borderColor:'#F2B84B', backgroundColor:'#F2B84B', pointRadius:4, pointBackgroundColor:'#F2B84B', tension:.35, order:1, yAxisID:'y1' }
+    ]
+  },
+  options:{
+    interaction:{ mode:'index', intersect:false },
+    plugins:{ legend:{ labels:{ boxWidth:10, color:'#7C879B' } },
+      tooltip:{ callbacks:{ title: c => REGIMES[c[0].dataIndex].name } } },
+    scales:{
+      y:{ position:'left', grid:{color:'rgba(255,255,255,0.06)'}, ticks:{ callback:v=>v+'%' }, title:{display:true,text:'WIN RATE',color:'#565F73',font:{size:10}} },
+      y1:{ position:'right', grid:{display:false}, ticks:{ callback:v=>'$'+v }, title:{display:true,text:'AVG PNL',color:'#565F73',font:{size:10}} },
+      x:{ grid:{display:false} }
+    }
+  }
+});
+
+/* ================= CHART: LONG/SHORT ================= */
+new Chart(document.getElementById('chart-longshort'), {
+  type:'bar',
+  data:{
+    labels: REGIMES.map(r=>r.code),
+    datasets:[
+      { label:'Open Long', data: REGIMES.map(r=>r.openLong), backgroundColor:'#2BC99A', stack:'s', borderRadius:{topLeft:4,topRight:4,bottomLeft:0,bottomRight:0} },
+      { label:'Open Short', data: REGIMES.map(r=>r.openShort), backgroundColor:'#E0525B', stack:'s', borderRadius:{topLeft:0,topRight:0,bottomLeft:4,bottomRight:4} }
+    ]
+  },
+  options:{
+    plugins:{ legend:{ labels:{ boxWidth:10, color:'#7C879B' } }, tooltip:{ callbacks:{ title: c => REGIMES[c[0].dataIndex].name, label: c => c.dataset.label+': '+c.raw+'%' } } },
+    scales:{
+      y:{ stacked:true, grid:{color:'rgba(255,255,255,0.06)'}, ticks:{ callback:v=>v+'%' } },
+      x:{ stacked:true, grid:{display:false} }
+    }
+  }
+});
+
+/* ================= CUSTOM BOXPLOT ================= */
+(function buildBoxplot(){
+  const el = document.getElementById('chart-boxplot');
+  const order = ["Extreme Fear","Fear","Neutral","Greed","Extreme Greed"];
+  const globalMin = Math.min(...order.map(k=>BOXSTATS[k].min));
+  const globalMax = Math.max(...order.map(k=>BOXSTATS[k].max));
+  const range = globalMax - globalMin;
+  const pct = v => ((v - globalMin) / range * 100);
+
+  order.forEach(key => {
+    const s = BOXSTATS[key];
+    const r = REGIMES.find(x=>x.name===key);
+    const row = document.createElement('div');
+    row.className = 'box-row';
+    row.innerHTML = `
+      <div class="box-label">${r.code}</div>
+      <div class="box-track">
+        <div class="axis-line"></div>
+        <div class="zero" style="left:${pct(0)}%"></div>
+        <div class="whisker" style="left:${pct(s.min)}%; width:${pct(s.max)-pct(s.min)}%"></div>
+        <div class="box" style="left:${pct(s.q1)}%; width:${pct(s.q3)-pct(s.q1)}%; background:${r.color}"></div>
+        <div class="median" style="left:${pct(s.median)}%"></div>
+      </div>
+    `;
+    el.appendChild(row);
+  });
+  const legend = document.createElement('div');
+  legend.style.cssText = 'display:flex;justify-content:space-between;margin-top:10px;font-family:IBM Plex Mono,monospace;font-size:10px;color:#565F73;';
+  legend.innerHTML = `<span>${Math.round(globalMin/1000)}K</span><span>0</span><span>${Math.round(globalMax/1000)}K USD / DAY</span>`;
+  el.appendChild(legend);
+})();
+
+/* ================= CHART: TIMESERIES ================= */
+new Chart(document.getElementById('chart-timeseries'), {
+  data:{
+    labels: MONTHLY.map(m=>m.m),
+    datasets:[
+      { type:'bar', label:'Monthly PnL', data: MONTHLY.map(m=>m.p), backgroundColor:'rgba(59,140,229,0.55)', borderRadius:3, yAxisID:'y', order:2 },
+      { type:'line', label:'Avg sentiment score', data: MONTHLY.map(m=>m.v), borderColor:'#F2B84B', backgroundColor:'#F2B84B', pointRadius:2, tension:.3, yAxisID:'y1', order:1 }
+    ]
+  },
+  options:{
+    interaction:{ mode:'index', intersect:false },
+    plugins:{ legend:{ labels:{ boxWidth:10, color:'#7C879B' } } },
+    scales:{
+      y:{ position:'left', grid:{color:'rgba(255,255,255,0.06)'}, ticks:{ callback: v => '$'+(v/1000).toFixed(0)+'K' } },
+      y1:{ position:'right', grid:{display:false}, min:0, max:100, ticks:{ callback: v=>v } },
+      x:{ grid:{display:false}, ticks:{ maxRotation:60, minRotation:60, autoSkip:true, maxTicksLimit:12 } }
+    }
+  }
+});
+
+/* ================= REVEAL ON SCROLL ================= */
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+}, { threshold:0.12 });
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+/* ================= 3D HERO SCENE ================= */
+(function heroScene(){
+  const canvas = document.getElementById('hero-canvas');
+  const heroEl = canvas.closest('.hero');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x0A0E14, 0.045);
+
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  camera.position.set(7.5, 5.2, 9.5);
+
+  function size(){
+    const w = heroEl.clientWidth, h = heroEl.clientHeight;
+    renderer.setSize(w, h);
+    camera.aspect = w/h;
+    camera.updateProjectionMatrix();
+  }
+  size();
+  window.addEventListener('resize', size);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.6;
+  controls.minPolarAngle = Math.PI*0.28;
+  controls.maxPolarAngle = Math.PI*0.46;
+
+  // floor grid
+  const grid = new THREE.GridHelper(26, 26, 0x2A3348, 0x1A2032);
+  grid.position.y = 0;
+  scene.add(grid);
+
+  // lights
+  scene.add(new THREE.AmbientLight(0x8899bb, 0.55));
+  const key = new THREE.PointLight(0xF2B84B, 1.6, 30);
+  key.position.set(4, 8, 6);
+  scene.add(key);
+  const rim = new THREE.PointLight(0x2BC99A, 1.1, 30);
+  rim.position.set(-6, 5, -4);
+  scene.add(rim);
+
+  // bars: efficiency by regime
+  const barGroup = new THREE.Group();
+  const maxEff = Math.max(...REGIMES.map(r=>r.efficiency));
+  const spacing = 1.8;
+  const startX = -((REGIMES.length-1) * spacing) / 2;
+  const barMeshes = [];
+
+  REGIMES.forEach((r, i) => {
+    const targetH = (r.efficiency / maxEff) * 5.5 + 0.3;
+    const geo = new THREE.BoxGeometry(1.05, 1, 1.05);
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(r.color),
+      emissive: new THREE.Color(r.color),
+      emissiveIntensity: 0.35,
+      metalness: 0.35,
+      roughness: 0.35,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.scale.y = 0.001;
+    mesh.position.set(startX + i*spacing, 0.0005, 0);
+    mesh.userData.targetH = targetH;
+    barGroup.add(mesh);
+    barMeshes.push(mesh);
+
+    // edge glow outline
+    const edges = new THREE.EdgesGeometry(geo);
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: r.color, transparent:true, opacity:0.6 }));
+    line.scale.copy(mesh.scale);
+    line.position.copy(mesh.position);
+    mesh.userData.edgeLine = line;
+    barGroup.add(line);
+  });
+  scene.add(barGroup);
+
+  // ambient particles
+  const particleCount = 220;
+  const positions = new Float32Array(particleCount * 3);
+  for(let i=0;i<particleCount;i++){
+    positions[i*3] = (Math.random()-0.5)*30;
+    positions[i*3+1] = Math.random()*10;
+    positions[i*3+2] = (Math.random()-0.5)*30;
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const pMat = new THREE.PointsMaterial({ color:0x6E7A94, size:0.035, transparent:true, opacity:0.5 });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  let t = 0;
+  let growProgress = 0;
+  function animate(){
+    requestAnimationFrame(animate);
+    t += 0.006;
+    if(growProgress < 1){
+      growProgress = Math.min(1, growProgress + 0.012);
+      const ease = 1 - Math.pow(1-growProgress, 3);
+      barMeshes.forEach(m => {
+        m.scale.y = Math.max(0.001, ease * m.userData.targetH);
+        m.position.y = m.scale.y/2;
+        m.userData.edgeLine.scale.y = m.scale.y;
+        m.userData.edgeLine.position.y = m.position.y;
+      });
+    } else {
+      barMeshes.forEach((m,i) => {
+        const bob = Math.sin(t*1.4 + i) * 0.04;
+        m.position.y = m.userData.targetH/2 + bob;
+        m.userData.edgeLine.position.y = m.position.y;
+      });
+    }
+    particles.rotation.y += 0.0006;
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
